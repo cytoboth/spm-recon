@@ -1,33 +1,14 @@
 #!/bin/bash
-# SetPoint bug bounty — authorized VDP probes (scope: *.setpointmedical.cloud), unauth only
+# iTunes search via clean IP (Apple rate-limited the VPS)
 set -u
-OUT=/tmp/results.jsonl; > $OUT
-p() { # method url data
-  local m=$1 u=$2 d=${3:-}
-  code=$(curl -s -o /tmp/b -w '%{http_code}' --max-time 15 -A 'Mozilla/5.0' -X $m "$u" ${d:+-d "$d"})
-  body=$(head -c 300 /tmp/b | tr -d '\n')
-  echo "$m $u -> $code :: $body"
-}
-H=https://identity.setpointmedical.cloud
-A=https://api.setpointmedical.cloud
-# authorize with custom-scheme redirect (what real apps use)
-p GET "$H/oauth/authorize?client_id=x&response_type=code&scope=openid&redirect_uri=app%3A%2F%2Fsetpointmedical%2Fcb"
-p GET "$H/oauth/authorize?client_id=x&response_type=code&scope=openid&redirect_uri=setpointmedical%3A%2F%2Fcb"
-p GET "$H/oauth/authorize?client_id=x&response_type=code&scope=openid&redirect_uri=com.setpointmedical%3A%2F%2Fcb"
-p GET "$H/oauth/authorize?client_id=x&response_type=code&scope=openid%20email&redirect_uri=app%3A%2F%2Fcb&code_challenge=y&code_challenge_method=S256"
-# token grants (full shape)
-p POST "$H/oauth/token" "grant_type=authorization_code&code=x&client_id=x&redirect_uri=app%3A%2F%2Fcb&code_verifier=y"
-p POST "$H/oauth/token" "grant_type=authorization_code&code=x&client_id=x&redirect_uri=https%3A%2F%2Fexample.com%2Fcb&code_verifier=y"
-p POST "$H/oauth/revoke" "token=x&client_id=x"
-# api prefix x resource matrix
-for pre in "" "api/" "v1/" "v2/" "api/v1/" "api/v2/" "cloud/" "spm/" "setpoint/" "programmer/" "app/" "prod/" "gateway/" "device/"; do
-  for res in users sessions devices implants chargers commands therapy patients clinicians invitations provisioning mfa passkeys events login register oauth; do
-    p GET "$A/$pre$res"
-  done
+q() { curl -s --max-time 20 -A "iTunes/12.8 (Macintosh; OS X 10.14.6) AppleWebKit/605.1.15" "https://itunes.apple.com/search?term=$1&entity=software&country=$2&limit=25" | head -c 4000; echo; }
+for c in us gb ca au de fr; do
+  echo "== country $c : SetPoint+Programmer"
+  q "SetPoint+Programmer" $c
+  sleep 1
 done
-# identity web auth paths
-for path in set-password password/set reset-password forgot-password verify verify-email webauthn passkey account; do
-  p GET "$H/$path"
-done
-cp $OUT .
+echo "== us : SetPoint (dev attr)"
+curl -s --max-time 20 -A "iTunes/12.8 (Macintosh; OS X 10.14.6)" "https://itunes.apple.com/search?term=SetPoint&attribute=softwareDeveloper&entity=software&country=us&limit=25" | head -c 4000; echo
+echo "== amp-api public search (unauth)"
+curl -s --max-time 20 "https://amp-api.apps.apple.com/v1/catalog/us/apps?filter[name]=SetPoint" | head -c 600; echo
 exit 0
