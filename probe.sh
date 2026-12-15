@@ -1,14 +1,15 @@
 #!/bin/bash
-# iTunes search via clean IP (Apple rate-limited the VPS)
 set -u
-q() { curl -s --max-time 20 -A "iTunes/12.8 (Macintosh; OS X 10.14.6) AppleWebKit/605.1.15" "https://itunes.apple.com/search?term=$1&entity=software&country=$2&limit=25" | head -c 4000; echo; }
-for c in us gb ca au de fr; do
-  echo "== country $c : SetPoint+Programmer"
-  q "SetPoint+Programmer" $c
+for c in us gb ca au; do
+  echo "== $c"
+  curl -s --max-time 25 "https://itunes.apple.com/search?term=SetPoint+Programmer&entity=software&country=$c&limit=50" \
+    | python3 -c "import json,sys; d=json.load(sys.stdin); [print(x.get('trackId'),'|',x.get('bundleId'),'|',x.get('trackName'),'|',x.get('sellerName')) for x in d.get('results',[])]"
   sleep 1
 done
-echo "== us : SetPoint (dev attr)"
-curl -s --max-time 20 -A "iTunes/12.8 (Macintosh; OS X 10.14.6)" "https://itunes.apple.com/search?term=SetPoint&attribute=softwareDeveloper&entity=software&country=us&limit=25" | head -c 4000; echo
-echo "== amp-api public search (unauth)"
-curl -s --max-time 20 "https://amp-api.apps.apple.com/v1/catalog/us/apps?filter[name]=SetPoint" | head -c 600; echo
+echo "== us dev search: SetPoint"
+curl -s --max-time 25 "https://itunes.apple.com/search?term=SetPoint&attribute=softwareDeveloper&entity=software&country=us&limit=50" \
+  | python3 -c "import json,sys; d=json.load(sys.stdin); [print(x.get('trackId'),'|',x.get('bundleId'),'|',x.get('trackName'),'|',x.get('sellerName')) for x in d.get('results',[])]"
+echo "== us name search: SetPoint Programmer (attr allTrackNames)"
+curl -s --max-time 25 "https://itunes.apple.com/search?term=Programmer&attribute=allTrackNames&entity=software&country=us&limit=50" \
+  | python3 -c "import json,sys; d=json.load(sys.stdin); [print(x.get('trackId'),'|',x.get('bundleId'),'|',x.get('trackName'),'|',x.get('sellerName')) for x in d.get('results',[]) if 'setpoint' in (x.get('trackName','')+x.get('sellerName','')).lower()]"
 exit 0
